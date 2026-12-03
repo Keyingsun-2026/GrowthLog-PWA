@@ -1954,10 +1954,11 @@ function renderProfileTab(){
       </div>`;
   } else if(profileTab==='frags'){
     const frags=(me.selfFragments||[]).filter(f=>f.type!=='impression'&&f.type!=='memory'&&f.type!=='portrait_bio').slice().reverse();
+    frags.forEach(f=>{ if(f.type==='image') _imgFragCache[f.id]=f; });
     let fragsBody=frags.length?frags.map(f=>{
       let inner='';
       if(f.type==='text') inner=f.emoji?`<div class="frag-bubble"><span class="feel-ico">${f.emoji}</span>${f.content?`<div class="feel-txt">${f.content.replace(/\n/g,'<br>')}</div>`:''}</div>`:_renderFragText(f.content);
-      else if(f.type==='image'){let _full=f.content,_cap='';try{if(f.emoji&&f.emoji.startsWith('{')){const _p=JSON.parse(f.emoji);_full=_p.full||f.content;_cap=_p.caption||'';}else if(f.emoji&&f.emoji.startsWith('data:')){_full=f.emoji;}}catch(e){}const _capH=_cap?'<div class="frag-img-caption">'+_cap.replace(/\n/g,'<br>')+'</div>':'';inner='<div class="frag-img-wrap" onclick="openLightbox(\''+_full+'\')"><img src="'+_full+'" alt="" class="frag-img-thumb"><span class="frag-img-expand">点击查看</span></div>'+_capH;}
+      else if(f.type==='image'){ const {full:_fi,caption:_fc}=_parseImgFrag(f); inner=`<div class="frag-img-wrap" onclick="_openImg('${f.id}')"><img src="${_fi}" alt="" class="frag-img-thumb"><span class="frag-img-expand">点击查看</span></div>${_fc?`<div class="frag-img-caption">${_fc.replace(/\n/g,'<br>')}</div>`:''}`; }
       else if(f.type==='video') inner=`<div class="frag-img-wrap"><video src="${f.content}" style="width:100%;border-radius:8px;max-height:220px" controls playsinline></video></div>`;
       else inner=`<div class="frag-bubble feel"><span class="feel-ico">${f.emoji}</span>${f.content?`<div class="feel-txt">${f.content.replace(/\n/g,'<br>')}</div>`:''}</div>`;
       return `<div class="frag">${inner}<div class="frag-date">${f.date}</div><button class="del-frag" onclick="delMySelfFrag('${f.id}')">✕</button></div>`;
@@ -2479,10 +2480,11 @@ function renderPerson(){
     if(!fragCount){
       fragsBody=`<div class="add-first">还没有记录，点击下方按钮开始 🌿</div>`;
     } else {
+      frags.forEach(f=>{ if(f.type==='image') _imgFragCache[f.id]=f; });
       fragsBody=frags.map(f=>{
         let inner='';
         if(f.type==='text') inner=f.emoji?`<div class="frag-bubble"><span class="feel-ico">${f.emoji}</span>${f.content?`<div class="feel-txt">${f.content.replace(/\n/g,'<br>')}</div>`:''}</div>`:_renderFragText(f.content);
-        else if(f.type==='image'){let _full=f.content,_cap='';try{if(f.emoji&&f.emoji.startsWith('{')){const _p=JSON.parse(f.emoji);_full=_p.full||f.content;_cap=_p.caption||'';}else if(f.emoji&&f.emoji.startsWith('data:')){_full=f.emoji;}}catch(e){}const _capH=_cap?'<div class="frag-img-caption">'+_cap.replace(/\n/g,'<br>')+'</div>':'';inner='<div class="frag-img-wrap" onclick="openLightbox(\''+_full+'\')"><img src="'+_full+'" alt="" class="frag-img-thumb"><span class="frag-img-expand">点击查看</span></div>'+_capH;}
+        else if(f.type==='image'){ const {full:_fi,caption:_fc}=_parseImgFrag(f); inner=`<div class="frag-img-wrap" onclick="_openImg('${f.id}')"><img src="${_fi}" alt="" class="frag-img-thumb"><span class="frag-img-expand">点击查看</span></div>${_fc?`<div class="frag-img-caption">${_fc.replace(/\n/g,'<br>')}</div>`:''}`; }
         else if(f.type==='video') inner=`<div class="frag-img-wrap"><video src="${f.content}" style="width:100%;border-radius:8px;max-height:220px" controls playsinline></video></div>`;
         else inner=`<div class="frag-bubble feel"><span class="feel-ico">${f.emoji}</span>${f.content?`<div class="feel-txt">${f.content.replace(/\n/g,'<br>')}</div>`:''}`;
         return `<div class="frag">${inner}<div class="frag-date">${f.date}</div><button class="del-frag" onclick="delFrag('${f.id}')">✕</button></div>`;
@@ -2758,6 +2760,7 @@ async function _pinToMemory(content,isSelf){
 
 // 渲染 text 碎片（支持用户话＋AI解读合并格式，分隔符 ⟦AI⟧）
 function _renderFragText(content){
+  if(!content) return '';
   const SEP='\n⟦AI⟧\n';
   const idx=content.indexOf(SEP);
   if(idx===-1) return `<div class="frag-plain">${content.replace(/\n/g,'<br>')}</div>`;
@@ -3104,6 +3107,28 @@ async function saveFrag(){
 }
 
 // ════════════ LIGHTBOX ════════════
+// 解析图片碎片：返回 {full, caption}，兼容旧格式
+function _parseImgFrag(f){
+  let full=f.content, caption='';
+  try{
+    if(f.emoji && f.emoji.startsWith('{')){
+      const p=JSON.parse(f.emoji);
+      full=p.full||f.content;
+      caption=p.caption||'';
+    } else if(f.emoji && f.emoji.startsWith('data:')){
+      full=f.emoji;
+    }
+  }catch(e){}
+  return {full, caption};
+}
+// 通过 fragment id 打开大图（避免将 data URL 嵌入 onclick 属性）
+const _imgFragCache={};
+function _openImg(fragId){
+  const f=_imgFragCache[fragId];
+  if(!f) return;
+  const {full}=_parseImgFrag(f);
+  openLightbox(full);
+}
 function openLightbox(src){
   document.getElementById('lightboxImg').src=src;
   document.getElementById('lightbox').classList.add('open');
