@@ -1204,7 +1204,7 @@ async function loadAllData(bgMode=false){
   if(!bgMode){
     setPct(100);
     document.getElementById('loadingOverlay').style.display='none';
-    if(!p&&_user){ await _SB.auth.signOut(); setTimeout(()=>toast('登录已过期，请重新登录'),300); return false; }
+    // 新用户首次登录时 profile 为空属正常情况，直接进入 app 填资料即可
   } else {
     // 后台刷新成功 → 更新当前 tab
     if(typeof renderCurrentTab==='function') renderCurrentTab();
