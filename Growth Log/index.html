@@ -477,6 +477,7 @@ input,textarea{max-width:100%;box-sizing:border-box}
 .frag-img-wrap{position:relative;display:inline-block;border-radius:10px;overflow:hidden;cursor:pointer}
 .frag-img-thumb{width:120px;height:120px;object-fit:cover;display:block;border-radius:10px}
 .frag-img-expand{position:absolute;bottom:6px;right:6px;background:rgba(0,0,0,.45);color:#fff;font-size:10px;padding:2px 6px;border-radius:6px;pointer-events:none}
+.frag-img-caption{font-size:13px;color:var(--text);line-height:1.65;margin-top:7px}
 
 /* ── PDF 内嵌查看 ── */
 .pdf-view{position:fixed;inset:0;z-index:850;background:#f0f0f0;flex-direction:column;display:none}
@@ -794,6 +795,7 @@ input,textarea{max-width:100%;box-sizing:border-box}
     <div id="ftMedia" style="display:none">
       <div class="img-area" onclick="document.getElementById('fFragMedia').click()"><span class="ico">📷</span>点击上传照片或视频</div>
       <div id="mediaPrev" style="display:none;margin-top:10px"></div>
+      <textarea class="ft" id="fragCaption" placeholder="配上文案（可选）" style="display:none;margin-top:10px"></textarea>
     </div>
     <button class="sub-btn" onclick="saveFrag()" style="margin-top:12px">记录下来</button>
   </div>
@@ -1954,7 +1956,7 @@ function renderProfileTab(){
     let fragsBody=frags.length?frags.map(f=>{
       let inner='';
       if(f.type==='text') inner=f.emoji?`<div class="frag-bubble"><span class="feel-ico">${f.emoji}</span>${f.content?`<div class="feel-txt">${f.content.replace(/\n/g,'<br>')}</div>`:''}</div>`:_renderFragText(f.content);
-      else if(f.type==='image'){const full=f.emoji&&f.emoji.startsWith('data:')?f.emoji:f.content;inner=`<div class="frag-img-wrap" onclick="openLightbox('${full}')"><img src="${f.content}" alt="" class="frag-img-thumb"><span class="frag-img-expand">点击查看</span></div>`;}
+      else if(f.type==='image'){let _full=f.content,_cap='';try{if(f.emoji&&f.emoji.startsWith('{')){const _p=JSON.parse(f.emoji);_full=_p.full||f.content;_cap=_p.caption||'';}else if(f.emoji&&f.emoji.startsWith('data:')){_full=f.emoji;}}catch(e){}const _capH=_cap?'<div class="frag-img-caption">'+_cap.replace(/\n/g,'<br>')+'</div>':'';inner='<div class="frag-img-wrap" onclick="openLightbox(\''+_full+'\')"><img src="'+_full+'" alt="" class="frag-img-thumb"><span class="frag-img-expand">点击查看</span></div>'+_capH;}
       else if(f.type==='video') inner=`<div class="frag-img-wrap"><video src="${f.content}" style="width:100%;border-radius:8px;max-height:220px" controls playsinline></video></div>`;
       else inner=`<div class="frag-bubble feel"><span class="feel-ico">${f.emoji}</span>${f.content?`<div class="feel-txt">${f.content.replace(/\n/g,'<br>')}</div>`:''}</div>`;
       return `<div class="frag">${inner}<div class="frag-date">${f.date}</div><button class="del-frag" onclick="delMySelfFrag('${f.id}')">✕</button></div>`;
@@ -2479,7 +2481,7 @@ function renderPerson(){
       fragsBody=frags.map(f=>{
         let inner='';
         if(f.type==='text') inner=f.emoji?`<div class="frag-bubble"><span class="feel-ico">${f.emoji}</span>${f.content?`<div class="feel-txt">${f.content.replace(/\n/g,'<br>')}</div>`:''}</div>`:_renderFragText(f.content);
-        else if(f.type==='image'){ const full=f.emoji&&f.emoji.startsWith('data:')?f.emoji:f.content; inner=`<div class="frag-img-wrap" onclick="openLightbox('${full}')"><img src="${f.content}" alt="" class="frag-img-thumb"><span class="frag-img-expand">点击查看</span></div>`; }
+        else if(f.type==='image'){let _full=f.content,_cap='';try{if(f.emoji&&f.emoji.startsWith('{')){const _p=JSON.parse(f.emoji);_full=_p.full||f.content;_cap=_p.caption||'';}else if(f.emoji&&f.emoji.startsWith('data:')){_full=f.emoji;}}catch(e){}const _capH=_cap?'<div class="frag-img-caption">'+_cap.replace(/\n/g,'<br>')+'</div>':'';inner='<div class="frag-img-wrap" onclick="openLightbox(\''+_full+'\')"><img src="'+_full+'" alt="" class="frag-img-thumb"><span class="frag-img-expand">点击查看</span></div>'+_capH;}
         else if(f.type==='video') inner=`<div class="frag-img-wrap"><video src="${f.content}" style="width:100%;border-radius:8px;max-height:220px" controls playsinline></video></div>`;
         else inner=`<div class="frag-bubble feel"><span class="feel-ico">${f.emoji}</span>${f.content?`<div class="feel-txt">${f.content.replace(/\n/g,'<br>')}</div>`:''}`;
         return `<div class="frag">${inner}<div class="frag-date">${f.date}</div><button class="del-frag" onclick="delFrag('${f.id}')">✕</button></div>`;
@@ -3001,6 +3003,8 @@ async function savePerson(){
 function openAddFrag(){
   fragType='text'; fragImg=null; curFeel=null; fragMediaType='image';
   document.getElementById('fragTxt').value='';
+  document.getElementById('fragCaption').value='';
+  document.getElementById('fragCaption').style.display='none';
   document.getElementById('mediaPrev').style.display='none';
   document.getElementById('mediaPrev').innerHTML='';
   document.querySelectorAll('.ft-btn').forEach(b=>b.classList.toggle('sel',b.dataset.t==='text'));
@@ -3043,10 +3047,13 @@ function handleFragMedia(e){
     fragImg=ev.target.result;
     const prev=document.getElementById('mediaPrev');
     prev.style.display='block';
+    const captionEl=document.getElementById('fragCaption');
     if(fragMediaType==='video'){
       prev.innerHTML=`<video src="${fragImg}" style="width:100%;border-radius:10px;max-height:220px" controls playsinline></video>`;
+      captionEl.style.display='none';
     } else {
       prev.innerHTML=`<img src="${fragImg}" style="width:100%;border-radius:10px;max-height:200px;object-fit:cover">`;
+      captionEl.style.display='block';
     }
   };
   r.readAsDataURL(file); e.target.value='';
@@ -3064,8 +3071,10 @@ async function saveFrag(){
     saveType=fragMediaType; // 'image' or 'video'
     if(fragMediaType==='image'){
       toast('处理中...');
-      content=await compressImage(fragImg,120,0.5);
-      emoji=await compressImage(fragImg,700,0.82);
+      content=await compressImage(fragImg,300,0.72);
+      const _full=await compressImage(fragImg,700,0.82);
+      const _cap=(document.getElementById('fragCaption').value||'').trim();
+      emoji=_cap?JSON.stringify({full:_full,caption:_cap}):_full;
     } else {
       // video: store as-is (no compression)
       content=fragImg; emoji='';
