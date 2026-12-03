@@ -882,6 +882,7 @@ input,textarea{max-width:100%;box-sizing:border-box}
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // ════════════ SUPABASE 官方 SDK ════════════
 const _SB_URL = 'https://wbfzafinvuxfyhycmpjr.supabase.co';
@@ -2822,6 +2823,12 @@ async function delFrag(fid){
 }
 
 // ════════════ SHARE CARD ════════════
+function _cardShareUrl(p){
+  const payload=btoa(encodeURIComponent(JSON.stringify({n:p.name||'',b:p.birthday||'',g:p.gender||''})));
+  const base=location.origin+location.pathname;
+  return base+'?card='+payload;
+}
+
 function showShareCard(person){
   const p=person||curPerson;
   if(!p||!p.birthday){ toast('需要先设置生日才能生成名片'); return; }
@@ -2834,22 +2841,18 @@ function showShareCard(person){
   const dmFull=stemName+elName;
 
   const TH=[
-    // 木
     {bg:'linear-gradient(150deg,#152b1e 0%,#1e4d30 50%,#2d7a4a 100%)',acc:'#86d5a2',txt:'#eaf7f0',pill:'rgba(255,255,255,0.13)'},
-    // 火
     {bg:'linear-gradient(150deg,#4a1010 0%,#8c2020 50%,#c44030 100%)',acc:'#ffb59a',txt:'#fff4f0',pill:'rgba(255,255,255,0.13)'},
-    // 土
     {bg:'linear-gradient(150deg,#352008 0%,#6e4210 50%,#a06820 100%)',acc:'#f5d08a',txt:'#fdf4e0',pill:'rgba(255,255,255,0.13)'},
-    // 金
     {bg:'linear-gradient(150deg,#1e1e28 0%,#36364d 50%,#5a5a7a 100%)',acc:'#d4c8b0',txt:'#f0ece4',pill:'rgba(255,255,255,0.13)'},
-    // 水
     {bg:'linear-gradient(150deg,#07111f 0%,#0e2640 50%,#1a4a7a 100%)',acc:'#7ab8e8',txt:'#e0eefa',pill:'rgba(255,255,255,0.13)'},
   ];
   const th=TH[elIdx];
 
   const vibesH=dm.vibes.map(v=>`<span style="background:${th.pill};border:1px solid rgba(255,255,255,0.14);border-radius:20px;padding:5px 13px;font-size:12px;color:${th.txt};letter-spacing:.3px;white-space:nowrap">${v.t}</span>`).join('');
+  const shareUrl=_cardShareUrl(p);
 
-  const card=`<div style="width:300px;border-radius:28px;background:${th.bg};padding:38px 24px 30px;display:flex;flex-direction:column;align-items:center;position:relative;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.6);font-family:-apple-system,sans-serif;user-select:none">
+  const card=`<div id="shareCardInner" style="width:300px;border-radius:28px;background:${th.bg};padding:38px 24px 30px;display:flex;flex-direction:column;align-items:center;position:relative;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.6);font-family:-apple-system,sans-serif;user-select:none">
     <div style="position:absolute;top:-16px;right:-16px;font-size:220px;line-height:1;color:rgba(255,255,255,0.035);font-weight:900;font-family:serif;pointer-events:none">${stemName}</div>
     <div style="color:${th.acc};font-size:11px;letter-spacing:5px;margin-bottom:22px;opacity:.7">✦ &nbsp; ✦ &nbsp; ✦</div>
     <div style="color:${th.acc};font-size:40px;font-weight:800;letter-spacing:5px;margin-bottom:6px">${dmFull}</div>
@@ -2857,19 +2860,89 @@ function showShareCard(person){
     <div style="color:${th.txt};font-size:24px;font-weight:700;margin-bottom:22px;letter-spacing:1px">${p.name||'Ta'}</div>
     <div style="width:36px;height:1.5px;background:${th.acc};opacity:.35;margin-bottom:20px;border-radius:2px"></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:22px">${vibesH}</div>
-    <div style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:15px 18px;text-align:center;color:${th.txt};font-size:13px;line-height:1.75;opacity:.88;margin-bottom:26px">"${dm.core[0].t}"</div>
+    <div style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:15px 18px;text-align:center;color:${th.txt};font-size:13px;line-height:1.75;opacity:.88;margin-bottom:24px">"${dm.core[0].t}"</div>
     <div style="width:100%;height:1px;background:rgba(255,255,255,0.1);margin-bottom:18px"></div>
-    <div style="color:${th.acc};font-size:11px;opacity:.55;letter-spacing:2.5px">🌱 GROWTH LOG</div>
+    <div id="shareCardQR" style="background:#fff;border-radius:12px;padding:10px;margin-bottom:14px"></div>
+    <div style="color:${th.acc};font-size:10px;opacity:.5;letter-spacing:1px;margin-bottom:4px;text-align:center">扫码认识我 · Growth Log</div>
+    <div style="color:${th.acc};font-size:11px;opacity:.45;letter-spacing:2.5px">🌱 GROWTH LOG</div>
   </div>`;
 
   const ov=document.createElement('div');
   ov.id='shareCardOv';
-  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:20px';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:20px;overflow-y:auto';
   ov.innerHTML=card+`
-    <div style="color:rgba(255,255,255,0.5);font-size:13px;text-align:center;line-height:1.9">截图保存 · 分享到朋友圈 🌿</div>
-    <button onclick="document.getElementById('shareCardOv').remove()" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:20px;padding:10px 32px;font-size:14px;cursor:pointer;letter-spacing:.5px">关闭</button>`;
+    <button id="shareCardCopyBtn" style="background:rgba(255,255,255,0.14);color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:20px;padding:9px 24px;font-size:13px;cursor:pointer;letter-spacing:.5px">复制链接</button>
+    <div style="color:rgba(255,255,255,0.4);font-size:12px;text-align:center;line-height:1.9">截图保存 · 分享到朋友圈<br>或发送链接，对方直接加你 🌿</div>
+    <button onclick="document.getElementById('shareCardOv').remove()" style="background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.6);border:1px solid rgba(255,255,255,0.12);border-radius:20px;padding:9px 28px;font-size:13px;cursor:pointer">关闭</button>`;
   ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
   document.body.appendChild(ov);
+
+  // 生成二维码
+  if(typeof QRCode!=='undefined'){
+    new QRCode(document.getElementById('shareCardQR'),{
+      text:shareUrl, width:110, height:110,
+      colorDark:'#111', colorLight:'#ffffff',
+      correctLevel:QRCode.CorrectLevel.M
+    });
+  } else {
+    document.getElementById('shareCardQR').innerHTML=`<div style="font-size:11px;color:#999;text-align:center;padding:10px">加载二维码中...</div>`;
+  }
+
+  // 复制链接
+  document.getElementById('shareCardCopyBtn').onclick=()=>{
+    navigator.clipboard.writeText(shareUrl).then(()=>toast('链接已复制')).catch(()=>{
+      prompt('复制此链接：', shareUrl);
+    });
+  };
+}
+
+// ════════════ 收到名片（扫码/打开链接） ════════════
+function checkInviteLink(){
+  const params=new URLSearchParams(location.search);
+  const raw=params.get('card');
+  if(!raw) return;
+  // 清掉 URL 参数，避免刷新再触发
+  history.replaceState(null,'',location.pathname);
+  let info;
+  try{ info=JSON.parse(decodeURIComponent(atob(raw))); }catch(e){ return; }
+  if(!info||!info.b) return;
+
+  // 计算日主
+  let dmLabel='';
+  try{
+    const pp=calcPillars(info.b);
+    const si=pp.day.stem;
+    const dm=DM_DATA[si];
+    dmLabel=STEMS[si]+EL_NAME[ST_ELEM[si]]+' · '+dm.tagline;
+  }catch(e){}
+
+  const ov=document.createElement('div');
+  ov.id='inviteCardOv';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)';
+  ov.innerHTML=`<div style="background:var(--bg,#fff);border-radius:24px 24px 0 0;width:100%;max-width:480px;padding:28px 24px 40px;font-family:-apple-system,sans-serif">
+    <div style="width:36px;height:4px;background:var(--border,#ddd);border-radius:2px;margin:0 auto 24px"></div>
+    <div style="font-size:13px;color:var(--muted,#999);letter-spacing:.5px;margin-bottom:8px;text-align:center">收到一张名片 🌿</div>
+    <div style="font-size:26px;font-weight:700;color:var(--text,#111);text-align:center;margin-bottom:4px">${info.n||'匿名'}</div>
+    ${dmLabel?`<div style="font-size:13px;color:var(--accent,#5a9a6a);text-align:center;margin-bottom:20px">${dmLabel}</div>`:'<div style="margin-bottom:20px"></div>'}
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button onclick="_acceptInvite(${JSON.stringify(info).replace(/"/g,'&quot;')})" style="background:var(--accent,#5a9a6a);color:#fff;border:none;border-radius:14px;padding:14px;font-size:15px;font-weight:600;cursor:pointer;letter-spacing:.3px">加入我的 Circle ✦</button>
+      <button onclick="document.getElementById('inviteCardOv').remove()" style="background:transparent;color:var(--muted,#999);border:1px solid var(--border,#ddd);border-radius:14px;padding:12px;font-size:14px;cursor:pointer">暂时跳过</button>
+    </div>
+  </div>`;
+  ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
+  document.body.appendChild(ov);
+}
+
+function _acceptInvite(info){
+  document.getElementById('inviteCardOv')?.remove();
+  // 打开添加人物表单，预填信息
+  openAddPerson();
+  setTimeout(()=>{
+    if(info.n) document.getElementById('newName').value=info.n;
+    if(info.b) setDateInput('newBday',info.b);
+    if(info.g) setGenderUI('new',info.g);
+  },100);
+  toast('信息已预填，确认后加入圈子');
 }
 
 // ════════════ DELETE PERSON ════════════
@@ -3850,6 +3923,7 @@ async function _startApp(session){
     const t=localStorage.getItem('gl_tab');
     if(t&&['profile','circle','settings'].includes(t)) switchTab(t);
     else renderProfileTab();
+    setTimeout(checkInviteLink, 400);
     // 后台静默刷新数据
     setTimeout(()=>loadAllData(true),500);
     if(_tempPw){
@@ -3866,6 +3940,7 @@ async function _startApp(session){
   const t=localStorage.getItem('gl_tab');
   if(t&&['profile','circle','settings'].includes(t)) switchTab(t);
   else renderProfileTab();
+  setTimeout(checkInviteLink, 600);
   if(_tempPw){
     const pw=_tempPw; _tempPw=null;
     if(await _bioAvailable()) setTimeout(()=>{ _tempPw=pw; _offerBioEnrollment(); },800);
