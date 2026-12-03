@@ -1892,6 +1892,7 @@ function renderProfileTab(){
       <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">
         ${me.gender?`<span class="gender-badge" style="font-size:12px">${me.gender==='女'?'👩 女':'👨 男'}</span>`:''}
         ${memPill}
+        ${me.birthday?`<button onclick="showShareCard(D.me)" style="background:var(--card);border:1.5px solid var(--border);border-radius:20px;padding:4px 12px;font-size:12px;cursor:pointer;color:var(--text);display:inline-flex;align-items:center;gap:4px;touch-action:manipulation">✨ 分享名片</button>`:''}
       </div>
     </div>`;
 
@@ -2408,7 +2409,7 @@ function renderPerson(){
         <span class="rel-tag ${relCls(p.relation,cf)}">${p.relation}</span>
         ${p.gender?`<span class="gender-badge">${p.gender==='女'?'👩 女':'👨 男'}</span>`:''}
         <button id="memHeroPill" onclick="openMemoriesOverlay(false)" style="background:var(--card);border:1.5px solid var(--border);border-radius:20px;padding:4px 12px;font-size:12px;cursor:pointer;color:var(--text);display:inline-flex;align-items:center;gap:4px;touch-action:manipulation">🪞 人物画像${(p.fragments||[]).some(f=>f.type==='portrait_bio')?' ✦':(p.fragments||[]).filter(f=>f.type==='memory').length?' '+(p.fragments||[]).filter(f=>f.type==='memory').length+'素材':''}</button>
-        ${dmIdx!==null?`<button onclick="showShareCard()" style="background:var(--card);border:1.5px solid var(--border);border-radius:20px;padding:4px 12px;font-size:12px;cursor:pointer;color:var(--text);display:inline-flex;align-items:center;gap:4px;touch-action:manipulation">✨ 分享卡片</button>`:''}
+        ${dmIdx!==null?`<button onclick="showShareCard(curPerson)" style="background:var(--card);border:1.5px solid var(--border);border-radius:20px;padding:4px 12px;font-size:12px;cursor:pointer;color:var(--text);display:inline-flex;align-items:center;gap:4px;touch-action:manipulation">✨ 分享名片</button>`:''}
       </div>
     </div>`;
 
@@ -2815,9 +2816,9 @@ async function delFrag(fid){
 }
 
 // ════════════ SHARE CARD ════════════
-function showShareCard(){
-  const p=curPerson;
-  if(!p||!p.birthday){ toast('需要先设置生日才能生成卡片'); return; }
+function showShareCard(person){
+  const p=person||curPerson;
+  if(!p||!p.birthday){ toast('需要先设置生日才能生成名片'); return; }
   const pp=calcPillars(p.birthday);
   const si=pp.day.stem;
   const dm=DM_DATA[si];
