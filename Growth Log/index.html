@@ -3072,7 +3072,7 @@ async function saveFrag(){
     if(fragMediaType==='image'){
       toast('处理中...');
       content=await compressImage(fragImg,300,0.72);
-      const _full=await compressImage(fragImg,700,0.82);
+      const _full=fragImg;
       const _cap=(document.getElementById('fragCaption').value||'').trim();
       emoji=_cap?JSON.stringify({full:_full,caption:_cap}):_full;
     } else {
