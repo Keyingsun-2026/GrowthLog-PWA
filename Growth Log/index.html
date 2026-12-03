@@ -1764,6 +1764,7 @@ function analyzeImpression(text, dmIdx){
 // ════════════ STATE ════════════
 let curPerson=null, fragType='text', fragImg=null, curFeel=null, fragMediaType='image', personTab='feeling';
 let tmpPhoto={me:null,new:null}, editMode=false, fragOpen=false, _selfFragMode=false;
+let personTrendMode=false;
 let profileTab='analysis';
 let selMeGender='女', selNewGender='女';
 
@@ -2363,7 +2364,7 @@ async function delImpression(fid){
 async function openPerson(id){
   curPerson=D.people.find(p=>p.id===id);
   if(!curPerson) return;
-  fragOpen=false; personTab='analysis';
+  fragOpen=false; personTab='analysis'; personTrendMode=false;
   ['analysis','feeling','frags'].forEach(t=>{
     const el=document.getElementById('ptab-'+t);
     if(el) el.classList.toggle('active',t==='analysis');
@@ -2397,7 +2398,7 @@ function renderPerson(){
         <div class="mini-ava" style="${!p.photo?`background:${defaultAvaBg(p.relation,cf)}`:''}">${miniPhotoH}</div>
         <div class="chat-person-name">${p.name||'未命名'}</div>
         <span class="rel-tag ${relCls(p.relation,cf)}">${p.relation}</span>
-        ${personTab==='feeling'?`<button class="chat-search-btn" onclick="toggleChatSearch()" title="搜索">🔍</button>`:''}
+        ${personTab==='feeling'?`<button class="chat-search-btn" onclick="toggleTrendMode()" title="${personTrendMode?'聊天记录':'情绪趋势'}">${personTrendMode?'💬':'📊'}</button>${personTrendMode?'':` <button class="chat-search-btn" onclick="toggleChatSearch()" title="搜索">🔍</button>`}`:''}
       </div>`
     :`<div class="p-hero">
       <div class="ph-photo" onclick="document.getElementById('fPerson').click()" style="${!p.photo?`background:${defaultAvaBg(p.relation,cf)}`:''}">
@@ -2456,7 +2457,9 @@ function renderPerson(){
 
     tabContent=bubbles===null
       ?`<div style="flex:1;display:flex;align-items:center;justify-content:center"><div class="loading-spinner"></div></div>`
-      :`<div class="chat-wrap">
+      :personTrendMode
+        ?`<div class="chat-wrap">${renderTrendView(impressions)}</div>`
+        :`<div class="chat-wrap">
         <div class="chat-search-bar" id="chatSearchBar">
           <input class="chat-search-input" id="chatSearchInput" type="search" placeholder="搜索消息或日期，如 6.17..." oninput="filterChat(this.value)">
         </div>
@@ -2498,7 +2501,7 @@ function renderPerson(){
   // 感觉Ta 模式：隐藏全局 FAB（输入栏已有发送按钮）；其他 tab 显示
   const mainFab=vPerson.querySelector('.fab');
   if(mainFab) mainFab.style.display=personTab==='frags'?'':'none';
-  if(personTab==='feeling'){
+  if(personTab==='feeling'&&!personTrendMode){
     _initChatScroll();
   }
 }
@@ -2813,6 +2816,72 @@ async function delFrag(fid){
     curPerson.fragments=(curPerson.fragments||[]).filter(f=>f.id!==fid);
     renderPerson(); toast('已删除');
   });
+}
+
+// ════════════ EMOTION TREND ════════════
+const _TPOS=['开心','高兴','喜欢','爱','感动','温暖','好','棒','快乐','幸福','兴奋','期待','感谢','珍惜','轻松','舒服','美好','满足','惊喜','安心','依赖','想念','欣慰','欣喜','被理解','被看见','放松','愉快','甜','窝心'];
+const _TNEG=['难过','难受','伤心','烦','烦躁','生气','愤怒','失望','委屈','孤独','焦虑','担心','害怕','讨厌','冷漠','无聊','累','压抑','后悔','尴尬','受伤','矛盾','纠结','不安','冷战','无语','算了','憋屈','郁闷','痛苦','伤心'];
+
+function _scoreIm(text){
+  let s=0;
+  _TPOS.forEach(w=>{if(text.includes(w))s++;});
+  _TNEG.forEach(w=>{if(text.includes(w))s--;});
+  return s;
+}
+
+let _trendIms=[];
+function _showTrendPt(i){
+  const im=_trendIms[i]; if(!im) return;
+  const old=document.getElementById('trendPop'); if(old) old.remove();
+  const el=document.createElement('div');
+  el.id='trendPop';
+  el.style.cssText='position:fixed;bottom:72px;left:50%;transform:translateX(-50%);width:calc(100% - 48px);max-width:380px;background:var(--card);border:1.5px solid var(--border);border-radius:16px;padding:14px 16px 12px;z-index:300;box-shadow:0 8px 32px rgba(0,0,0,.18)';
+  el.innerHTML=`<div style="font-size:11px;color:var(--muted);margin-bottom:6px">${im.date}</div><div style="font-size:13px;line-height:1.65;color:var(--text)">${im.content.replace(/\n/g,'<br>')}</div><button onclick="document.getElementById('trendPop').remove()" style="position:absolute;top:10px;right:12px;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1">×</button>`;
+  document.body.appendChild(el);
+}
+
+function toggleTrendMode(){
+  personTrendMode=!personTrendMode;
+  renderPerson();
+}
+
+function renderTrendView(impressions){
+  if(!impressions.length) return `<div style="flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:40px;color:var(--muted)"><div><div style="font-size:40px;margin-bottom:12px">📊</div><div style="font-size:13px;line-height:1.9">还没有感受记录<br>先去聊天，这里会出现趋势曲线</div></div></div>`;
+  _trendIms=impressions;
+  const scores=impressions.map(im=>_scoreIm(im.content));
+  const lo=Math.min(...scores), hi=Math.max(...scores), rng=hi-lo||1;
+  const norm=scores.map(s=>15+((s-lo)/rng)*70);
+  const W=320,H=190,PL=32,PR=16,PT=16,PB=34;
+  const cW=W-PL-PR, cH=H-PT-PB, n=impressions.length;
+  const pts=norm.map((v,i)=>({
+    x:PL+(n===1?cW/2:(i/(n-1))*cW),
+    y:PT+cH-(v/100)*cH
+  }));
+  let lp=`M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for(let i=1;i<pts.length;i++){const cx=(pts[i-1].x+pts[i].x)/2; lp+=` C ${cx.toFixed(1)} ${pts[i-1].y.toFixed(1)} ${cx.toFixed(1)} ${pts[i].y.toFixed(1)} ${pts[i].x.toFixed(1)} ${pts[i].y.toFixed(1)}`;}
+  const base=PT+cH;
+  const fp=lp+` L ${pts[n-1].x.toFixed(1)} ${base} L ${pts[0].x.toFixed(1)} ${base} Z`;
+  const liIdxs=n<=4?[...Array(n).keys()]:[0,Math.round(n/3),Math.round(2*n/3),n-1];
+  const dLabels=liIdxs.map(i=>{
+    const d=(impressions[i].date||'').split(' ')[0];
+    const p=d.split('.'); const lbl=p.length>=3?`${parseInt(p[1])}/${parseInt(p[2])}`:d;
+    return `<text x="${pts[i].x.toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="-apple-system,sans-serif">${lbl}</text>`;
+  });
+  const yLines=[{y:PT,l:'积极'},{y:PT+cH/2,l:'平和'},{y:PT+cH,l:'低落'}];
+  const dots=pts.map((pt,i)=>`<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="5" fill="var(--accent)" stroke="white" stroke-width="2" style="cursor:pointer" onclick="_showTrendPt(${i})"/>`);
+  const trend=n>=2?(scores[n-1]>scores[0]?' · 感受在往好的方向走 ↑':scores[n-1]<scores[0]?' · 感受在发生变化 →':''):'';
+  return `<div style="flex:1;display:flex;flex-direction:column;padding:14px 12px 8px;min-height:0">
+    <div style="font-size:11px;color:var(--muted);margin-bottom:10px">${n}条感受记录${trend}</div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;overflow:visible">
+      <defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0.02"/></linearGradient></defs>
+      ${yLines.map(l=>`<line x1="${PL}" y1="${l.y}" x2="${W-PR}" y2="${l.y}" stroke="var(--border)" stroke-width="0.5" stroke-dasharray="3,4"/><text x="${PL-4}" y="${l.y}" text-anchor="end" dominant-baseline="middle" font-size="9" fill="var(--muted)" font-family="-apple-system,sans-serif">${l.l}</text>`).join('')}
+      <path d="${fp}" fill="url(#tg)"/>
+      <path d="${lp}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      ${dLabels.join('')}
+      ${dots.join('')}
+    </svg>
+    <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px">点圆点查看当时的感受</div>
+  </div>`;
 }
 
 // ════════════ SHARE CARD ════════════
