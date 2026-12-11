@@ -110,6 +110,12 @@ serve(async (req) => {
 
     // 在对话历史最前面注入一条 assistant 锚定消息，
     // 避免模型受历史对话惯性影响而否认自己知道日主信息
+    // 同一天只叫一次名字
+    const who = personInfo?.userName || ''
+    const nameRule = !who ? '' : (personInfo.greetedToday
+      ? `今天已经和用户聊过了，这条回复不要再称呼"${who}"这个名字，直接自然地接话，像连续聊天一样。`
+      : `这是今天的第一条回复：开头先叫一次用户的名字再接话，比如"${who}，我在🫂"（难过时）或"${who}～我在呀😊"，之后今天就不再叫名字。`)
+
     const anchorMsg = (!noProfile && personInfo.dmName)
       ? { role: 'assistant', content: isSelf
           ? `我已经看到你的日主档案：你是${personInfo.dmName}——${personInfo.dmTagline}。有什么想聊的？`
@@ -128,7 +134,7 @@ serve(async (req) => {
           { role: 'system', content: systemPrompt },
           ...(anchorMsg ? [anchorMsg] : []),
           ...messages,
-          ...(noProfile ? [] : [{ role: 'system', content: '提醒：无论前面的对话是否带过表情，这一条回复必须带至少1个表情；如果用户在难过、委屈、焦虑、失落、被冷落，开头先给一个抱抱 🫂，再温柔地聊。语气温暖口语，像朋友在微信里聊天。' }])
+          ...(noProfile ? [] : [{ role: 'system', content: '提醒：无论前面的对话是否带过表情，这一条回复必须带至少1个表情；如果用户在难过、委屈、焦虑、失落、被冷落，开头先给一个抱抱 🫂，再温柔地聊。语气温暖口语，像朋友在微信里聊天。' + nameRule }])
         ],
         max_tokens: 500,
         temperature: noProfile ? 0.8 : 0.95,

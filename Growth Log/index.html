@@ -2053,7 +2053,7 @@ async function saveMyImpression(){
       emotionPattern=_gen;
     }
     const selfInfo={
-      name:D.me.name,
+      name:D.me.name, userName:D.me.name||'', greetedToday:_greetedToday(D.me.selfFragments,data.id),
       dmName:dmIdx!==null?STEMS[dmIdx]+EL_NAME[ST_ELEM[dmIdx]]:'',
       dmTagline:dmIdx!==null?DM_DATA[dmIdx].tagline:'',
       dmCore:dmIdx!==null?DM_DATA[dmIdx].core.map(c=>`${c.t}：${c.d}`).join('；'):'',
@@ -2281,6 +2281,11 @@ function switchPersonTab(tab){
   renderPerson();
 }
 
+// 今天这段聊天里 AI 是否已经回复过（用于"同一天只叫一次名字"）
+function _greetedToday(frags,excludeId){
+  const n=new Date(), pre=`${n.getFullYear()}.${n.getMonth()+1}.${n.getDate()} `;
+  return (frags||[]).some(f=>f.type==='impression'&&f.id!==excludeId&&(f.date||'').startsWith(pre)&&f.emoji&&f.emoji!=='__loading__');
+}
 function _buildHistory(fragments, excludeId){
   return (fragments||[])
     .filter(f=>f.type==='impression'&&f.id!==excludeId)
@@ -2330,6 +2335,7 @@ async function saveImpression(){
       emotionPattern=_gen;
     }
     const personInfo={
+      userName:D.me.name||'', greetedToday:_greetedToday(curPerson.fragments,data.id),
       name:curPerson.name,relation:curPerson.relation,gender:curPerson.gender||'',
       dmName:dmIdx!==null?STEMS[dmIdx]+EL_NAME[ST_ELEM[dmIdx]]:'',
       dmTagline:dmIdx!==null?DM_DATA[dmIdx].tagline:'',
