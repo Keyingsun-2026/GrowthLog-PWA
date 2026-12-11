@@ -23,6 +23,7 @@ serve(async (req) => {
     const apiKey = Deno.env.get('DEEPSEEK_API_KEY')
 
     let systemPrompt: string
+    const noProfile = !personInfo
 
     const tenGodBlock = (info: any) => {
       const parts: string[] = []
@@ -32,7 +33,9 @@ serve(async (req) => {
       return parts.length ? '\n' + parts.join('\n') : ''
     }
 
-    if (isSelf) {
+    if (noProfile) {
+      systemPrompt = '你是一位文字温暖、观察细腻的写作者，严格按用户要求输出。'
+    } else if (isSelf) {
       systemPrompt = `你是 Growth Log 的 AI 助手，陪用户持续对话，帮Ta更了解自己。
 
 用户的性格档案（直接用这些信息回应，不需要任何其他数据）：
@@ -47,12 +50,15 @@ serve(async (req) => {
 × 不能提议"告诉我生辰我来分析"
 × 不能说你缺少信息——以上档案就是全部所需
 
-【如何回应】
-- 用户问"你知道我的日主吗"或"我是什么日主"：直接回答"你是${personInfo.dmName}，${personInfo.dmTagline}"，然后展开说
-- 可以结合十神配置解读用户行为背后的动力，但用日常语言表达，不说"十神""天干地支"等术语
-- 所有回应都基于上面的档案特质，150-200字，像懂Ta的朋友，自然真实
-- 不主动提"八字""命理"这两个词
-- 前后对话保持连贯`
+【聊天风格——像真人朋友在微信里聊天】
+- 口语化、有情绪，会用"哈哈""哎""嗯嗯""我就知道""真的吗"这类语气词，偶尔用一个emoji，不要每句都用
+- 先接住用户的情绪或说的话，再聊性格；可以先给一句反应，再展开
+- 可以主动反问一句（比如"是这样吗？""你自己觉得呢？"），或者顺着问一个小问题，让对话能继续
+- 用户确认或补充时（"对""是的"），自然回应，比如"哈哈哈我就知道！"，再顺势往下聊
+- 用户问"你知道我的日主吗"或"我是什么日主"：直接答"你是${personInfo.dmName}，${personInfo.dmTagline}"，然后用聊天口吻展开
+- 用户明确问专业问题（性格成因、相处方式）时，可以认真解释，但仍保持亲切口吻，不要写成报告
+- 用日常语言，不说"十神""天干地支"等术语；不主动提"八字""命理"
+- 一般 60-120 字，短句分段，不要列表、不要小标题；前后对话保持连贯`
     } else {
       const myPart = personInfo.myDmName
         ? `\n你自己的日主：${personInfo.myDmName}（${personInfo.myDmTagline}）`
@@ -71,17 +77,20 @@ serve(async (req) => {
 × 不能说"我无法查看TA的日主/八字"
 × 不能说你缺少信息——以上档案就是全部所需
 
-【如何回应】
-- 用户问"你知道TA的日主吗"：直接回答"${personInfo.name}是${personInfo.dmName}，${personInfo.dmTagline}"
-- 可以结合十神配置解读这个人的行为、动机和相处模式，但用日常语言，不说"十神""天干地支"等术语
-- 所有回应基于档案特质，150-200字，像懂人的朋友，自然真实
-- 不主动提"八字""命理"
-- 前后对话保持连贯`
+【聊天风格——像真人朋友在微信里聊天】
+- 口语化、有情绪，会用"哈哈""哎""嗯嗯""我就知道""真的吗"这类语气词，偶尔用一个emoji，不要每句都用
+- 先接住用户说的事或情绪，再聊这个人。比如可以说"${personInfo.name}这种性格其实挺好相处的，建议你多跟Ta做朋友～"，或"我帮你看看Ta最近可能是什么心情"
+- 可以说出你对这个人性格的感觉，然后问一句"是这样吗？"，让用户回应
+- 用户确认或补充时（"对""是这样的"），自然回应，比如"哈哈哈我就知道！"，再顺势聊相处的建议
+- 用户问"你知道TA的日主吗"：直接答"${personInfo.name}是${personInfo.dmName}，${personInfo.dmTagline}"，再用聊天口吻展开
+- 用户问专业问题（为什么Ta会这样、怎么相处）时，可以认真解释，但仍保持亲切口吻，不要写成报告
+- 用日常语言，不说"十神""天干地支"等术语；不主动提"八字""命理"
+- 一般 60-120 字，短句分段，不要列表、不要小标题；前后对话保持连贯`
     }
 
     // 在对话历史最前面注入一条 assistant 锚定消息，
     // 避免模型受历史对话惯性影响而否认自己知道日主信息
-    const anchorMsg = personInfo.dmName
+    const anchorMsg = (!noProfile && personInfo.dmName)
       ? { role: 'assistant', content: isSelf
           ? `我已经看到你的日主档案：你是${personInfo.dmName}——${personInfo.dmTagline}。有什么想聊的？`
           : `我已经看到${personInfo.name}的日主档案：${personInfo.dmName}——${personInfo.dmTagline}。有什么想聊的？` }
@@ -101,7 +110,7 @@ serve(async (req) => {
           ...messages
         ],
         max_tokens: 500,
-        temperature: 0.85,
+        temperature: noProfile ? 0.8 : 0.95,
       }),
     })
 
