@@ -2945,6 +2945,120 @@ function _acceptInvite(info){
   toast('信息已预填，确认后加入圈子');
 }
 
+// ════════════ 新手引导 ════════════
+const _OB_SLIDES=[
+  {ico:'🎂',title:'填写生日，得到日主解读',desc:'在「我」页点右上角编辑，填入你的生日。Growth Log 会算出你的日主，生成性格分析，还能生成可分享的名片。',
+   mock:`<div class="ob-card"><div class="ob-line">生日</div><div class="ob-field">1998 · 06 · 15</div><div class="ob-arrow">↓</div><div class="ob-big">乙木</div><div class="ob-sub">柔韧而有生命力</div></div>`},
+  {ico:'💬',title:'我感觉我 · 我感觉Ta',desc:'像聊天一样写下你对自己、或对某个人的感受，AI 会结合日主给出解读。每个人都有独立的聊天记录。',
+   mock:`<div class="ob-card"><div class="ob-bub me">他今天有点冷淡…</div><div class="ob-bub ai">🌿 他的内驱力在收回能量，并不是在逃避你。</div></div>`},
+  {ico:'🧩',title:'相处碎片',desc:'把文字、照片、心情和值得记住的瞬间存下来。聊天里的好句子，点＋就能收进碎片。',
+   mock:`<div class="ob-card"><div class="ob-frag">今天他陪我走了很久的路。</div><div class="ob-frag img">🖼️ 照片 + 文案</div><div class="ob-frag">😊 很开心</div></div>`}
+];
+function _obKey(){ return 'gl_onboard_done_'+(_user?_user.id:''); }
+function maybeShowOnboarding(){
+  if(localStorage.getItem(_obKey())) return;
+  showOnboarding(false);
+}
+function showOnboarding(manual){
+  if(document.getElementById('obOv')) return;
+  const ov=document.createElement('div');
+  ov.id='obOv';
+  ov.style.cssText='position:fixed;inset:0;z-index:10000;background:var(--bg,#faf7f2);display:flex;flex-direction:column';
+  const slides=_OB_SLIDES.map(s=>`<div style="flex:0 0 100%;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 28px 10px;box-sizing:border-box">
+      <div style="font-size:44px;margin-bottom:10px">${s.ico}</div>
+      <div style="font-size:21px;font-weight:800;color:var(--text);margin-bottom:10px;text-align:center">${s.title}</div>
+      <div style="font-size:13.5px;line-height:1.8;color:var(--muted);text-align:center;margin-bottom:26px;max-width:320px">${s.desc}</div>
+      ${s.mock}
+    </div>`).join('');
+  ov.innerHTML=`<style>
+    .ob-card{width:270px;background:var(--card,#fff);border:1.5px solid var(--border,#e8e0d4);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px;align-items:center;box-shadow:0 8px 28px rgba(0,0,0,.06)}
+    .ob-line{font-size:11px;color:var(--muted)}.ob-field{width:100%;text-align:center;border:1.5px solid var(--border);border-radius:10px;padding:9px;font-size:15px;color:var(--text)}
+    .ob-arrow{color:var(--accent)}.ob-big{font-size:30px;font-weight:800;color:var(--accent);letter-spacing:4px}.ob-sub{font-size:12px;color:var(--muted)}
+    .ob-bub{font-size:12.5px;line-height:1.7;padding:10px 13px;border-radius:14px;max-width:88%}
+    .ob-bub.me{background:var(--accent-lt);color:var(--text);align-self:flex-end}.ob-bub.ai{background:var(--bg);border:1.5px solid var(--border);color:var(--text);align-self:flex-start}
+    .ob-frag{width:100%;font-size:13px;color:var(--text);padding:6px 2px;border-bottom:1px dashed var(--border)}.ob-frag.img{background:var(--accent-lt);border-radius:10px;border:none;text-align:center;padding:22px 0;color:var(--accent)}
+    #obScroll::-webkit-scrollbar{display:none}
+  </style>
+  <div id="obScroll" style="flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none">${slides}</div>
+  <div style="padding:10px 22px calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between">
+    <div id="obDots" style="display:flex;gap:7px;align-items:center">${_OB_SLIDES.map((_,i)=>`<span style="width:${i?7:20}px;height:7px;border-radius:4px;background:${i?'var(--border)':'var(--accent)'};transition:all .25s"></span>`).join('')}</div>
+    <div style="display:flex;align-items:center;gap:14px">
+      <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer"><input type="checkbox" id="obNever" ${manual?'':''} style="accent-color:var(--accent)">不再显示</label>
+      <button id="obBtn" onclick="_obClose(false)" style="background:none;border:none;color:var(--muted);font-size:14px;cursor:pointer;padding:6px 4px">跳过</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  const sc=document.getElementById('obScroll');
+  sc.addEventListener('scroll',()=>{
+    const i=Math.round(sc.scrollLeft/sc.clientWidth);
+    [...document.getElementById('obDots').children].forEach((d,k)=>{d.style.width=k===i?'20px':'7px';d.style.background=k===i?'var(--accent)':'var(--border)';});
+    const b=document.getElementById('obBtn');
+    if(i===_OB_SLIDES.length-1){ b.textContent='开始使用'; b.style.color='var(--accent)'; b.style.fontWeight='700'; b.onclick=()=>_obClose(true); }
+    else { b.textContent='跳过'; b.style.color='var(--muted)'; b.style.fontWeight='400'; b.onclick=()=>_obClose(false); }
+  },{passive:true});
+}
+function _obClose(finished){
+  const never=document.getElementById('obNever')?.checked;
+  if(never||finished) localStorage.setItem(_obKey(),'1');
+  document.getElementById('obOv')?.remove();
+}
+
+// ════════════ 每日提醒 ════════════
+function _remindCfg(){
+  try{ return Object.assign({on:false,time:'21:00'},JSON.parse(localStorage.getItem('gl_remind')||'{}')); }catch(e){ return {on:false,time:'21:00'}; }
+}
+function _saveRemind(c){ localStorage.setItem('gl_remind',JSON.stringify(c)); }
+async function toggleRemind(){
+  const c=_remindCfg();
+  if(c.on){ c.on=false; _saveRemind(c); await _scheduleNative(c); toast('已关闭每日提醒'); renderSettingsTab(); return; }
+  let ok=true;
+  const LN=window.Capacitor?.Plugins?.LocalNotifications;
+  if(LN){ try{ const r=await LN.requestPermissions(); ok=r.display==='granted'; }catch(e){ ok=false; } }
+  else if('Notification' in window){ try{ ok=(await Notification.requestPermission())==='granted'; }catch(e){ ok=false; } }
+  c.on=true; _saveRemind(c);
+  await _scheduleNative(c);
+  toast(ok?'已开启每日提醒':'未授权通知，打开 app 时会在应用内提醒');
+  renderSettingsTab();
+}
+function setRemindTime(v){ if(!v) return; const c=_remindCfg(); c.time=v; _saveRemind(c); _scheduleNative(c); toast('提醒时间已更新'); renderSettingsTab(); }
+async function _scheduleNative(c){
+  const LN=window.Capacitor?.Plugins?.LocalNotifications;
+  if(!LN) return;
+  try{
+    await LN.cancel({notifications:[{id:1001}]});
+    if(c.on){
+      const [h,m]=c.time.split(':').map(Number);
+      await LN.schedule({notifications:[{id:1001,title:'Growth Log',body:'今天有什么关心的事吗？',schedule:{on:{hour:h,minute:m},allowWhileIdle:true}}]});
+    }
+  }catch(e){}
+}
+function checkDailyReminder(){
+  const c=_remindCfg();
+  if(!c.on||window.Capacitor?.Plugins?.LocalNotifications) return;
+  const now=new Date(), today=now.getFullYear()+'-'+(now.getMonth()+1)+'-'+now.getDate();
+  if(localStorage.getItem('gl_remind_last')===today) return;
+  const [h,m]=c.time.split(':').map(Number);
+  if(now.getHours()*60+now.getMinutes()<h*60+m) return;
+  localStorage.setItem('gl_remind_last',today);
+  if('Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker){
+    navigator.serviceWorker.ready.then(r=>r.showNotification('Growth Log',{body:'今天有什么关心的事吗？',icon:'icon-192.png'})).catch(()=>{});
+  }
+  _showRemindBanner();
+}
+function _showRemindBanner(){
+  if(document.getElementById('remindBanner')) return;
+  const b=document.createElement('div');
+  b.id='remindBanner';
+  b.style.cssText='position:fixed;top:calc(12px + env(safe-area-inset-top));left:14px;right:14px;z-index:9998;background:var(--card,#fff);border:1.5px solid var(--border);border-radius:16px;padding:13px 15px;box-shadow:0 8px 28px rgba(0,0,0,.15);display:flex;align-items:center;gap:10px';
+  b.innerHTML=`<span style="font-size:22px">🌿</span><div style="flex:1;font-size:14px;color:var(--text);font-weight:600">今天有什么关心的事吗？</div>
+    <button onclick="document.getElementById('remindBanner').remove();switchTab('circle')" style="background:var(--accent);color:#fff;border:none;border-radius:12px;padding:7px 14px;font-size:13px;cursor:pointer">去记录</button>
+    <button onclick="document.getElementById('remindBanner').remove()" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">✕</button>`;
+  document.body.appendChild(b);
+  setTimeout(()=>b.remove(),12000);
+}
+setInterval(()=>{ if(_user&&_appLoaded) checkDailyReminder(); },60000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&_user&&_appLoaded) checkDailyReminder(); });
+
 // ════════════ DELETE PERSON ════════════
 function askDelete(){ document.getElementById('confirmDel').classList.add('open'); }
 function closeConfirm(){ document.getElementById('confirmDel').classList.remove('open'); }
@@ -3302,7 +3416,32 @@ function renderSettingsTab(){
     </div>
 
     <div class="s-section">
+      <div class="s-title">每日提醒</div>
+      <div class="s-item" onclick="toggleRemind()">
+        <div class="s-item-left">
+          <div class="s-icon">🔔</div>
+          <div><div class="s-item-label">每日提醒</div><div class="s-item-desc">${_remindCfg().on?'已开启 · 每天 '+_remindCfg().time:'今天有什么关心的事吗？'}</div></div>
+        </div>
+        <div class="s-arr">${_remindCfg().on?'✓':'›'}</div>
+      </div>
+      ${_remindCfg().on?`<div class="s-item">
+        <div class="s-item-left">
+          <div class="s-icon">⏰</div>
+          <div><div class="s-item-label">提醒时间</div></div>
+        </div>
+        <input type="time" value="${_remindCfg().time}" onchange="setRemindTime(this.value)" style="border:1.5px solid var(--border);border-radius:10px;padding:6px 8px;background:var(--card);color:var(--text);font-size:14px">
+      </div>`:''}
+    </div>
+
+    <div class="s-section">
       <div class="s-title">数据管理</div>
+      <div class="s-item" onclick="showOnboarding(true)">
+        <div class="s-item-left">
+          <div class="s-icon">📖</div>
+          <div><div class="s-item-label">查看新手引导</div><div class="s-item-desc">重新看一遍使用说明</div></div>
+        </div>
+        <div class="s-arr">›</div>
+      </div>
       <div class="s-item" onclick="saveFileWithData()" style="border-color:var(--accent);background:var(--accent-lt)">
         <div class="s-item-left">
           <div class="s-icon" style="background:var(--accent);color:white">💾</div>
@@ -3924,6 +4063,7 @@ async function _startApp(session){
     if(t&&['profile','circle','settings'].includes(t)) switchTab(t);
     else renderProfileTab();
     setTimeout(checkInviteLink, 400);
+    setTimeout(()=>{maybeShowOnboarding();checkDailyReminder();},900);
     // 后台静默刷新数据
     setTimeout(()=>loadAllData(true),500);
     if(_tempPw){
@@ -3941,6 +4081,7 @@ async function _startApp(session){
   if(t&&['profile','circle','settings'].includes(t)) switchTab(t);
   else renderProfileTab();
   setTimeout(checkInviteLink, 600);
+  setTimeout(()=>{maybeShowOnboarding();checkDailyReminder();},900);
   if(_tempPw){
     const pw=_tempPw; _tempPw=null;
     if(await _bioAvailable()) setTimeout(()=>{ _tempPw=pw; _offerBioEnrollment(); },800);
