@@ -2004,6 +2004,15 @@ async function switchProfileTab(tab){
   renderProfileTab();
 }
 
+// 保证每条 AI 回复都带表情（模型漏掉或使用本地备用文案时兜底）
+function _ensureEmoji(reply,userTxt){
+  reply=(reply||'').trim();
+  if(!reply||/\p{Extended_Pictographic}/u.test(reply)) return reply;
+  const t=userTxt||'';
+  if(/难过|伤心|委屈|焦虑|难受|失落|冷落|累|崩溃|哭|不开心|压力|孤独|害怕|担心|生气|讨厌|烦|不回|冷淡|疏远/.test(t)) return '抱抱你🫂 '+reply;
+  if(/开心|高兴|快乐|喜欢|幸福|感动|太好了|哈哈|甜|爱/.test(t)) return reply+' 😊';
+  return reply+' 🌿';
+}
 async function saveMyImpression(){
   const inp=document.getElementById('selfImprTxt');
   const txt=inp?.value.trim();
@@ -2061,7 +2070,7 @@ async function saveMyImpression(){
       signal:_dc1.signal
     });
     const result=await resp.json();
-    const aiReply=result.content||'你的感受很真实，这种对自己的觉察本身就很有价值。';
+    const aiReply=_ensureEmoji(result.content||'你的感受很真实，这种对自己的觉察本身就很有价值。',txt);
     await _SB.from('fragments').update({emoji:aiReply}).eq('id',data.id);
     const frag=D.me.selfFragments.find(f=>f.id===data.id);
     if(frag) frag.emoji=aiReply;
@@ -2340,7 +2349,7 @@ async function saveImpression(){
       signal:_dc2.signal
     });
     const result=await resp.json();
-    const aiReply=result.content||(dmIdx!==null?analyzeImpression(txt,dmIdx):'你的感受很真实，多相处一段时间会有更清晰的理解。');
+    const aiReply=_ensureEmoji(result.content||(dmIdx!==null?analyzeImpression(txt,dmIdx):'你的感受很真实，多相处一段时间会有更清晰的理解。'),txt);
     await _SB.from('fragments').update({emoji:aiReply}).eq('id',data.id);
     const frag=curPerson.fragments.find(f=>f.id===data.id);
     if(frag) frag.emoji=aiReply;
@@ -2349,7 +2358,7 @@ async function saveImpression(){
   }catch(e){
     const dmIdx=curPerson.birthday?calcPillars(curPerson.birthday).day.stem:null;
     const frag=curPerson.fragments.find(f=>f.id===data.id);
-    const fallback=dmIdx!==null?analyzeImpression(txt,dmIdx):'';
+    const fallback=_ensureEmoji(dmIdx!==null?analyzeImpression(txt,dmIdx):'',txt);
     if(frag) frag.emoji=fallback;
     const el=document.getElementById('impr-resp-'+data.id);
     if(el) el.innerHTML=fallback;

@@ -127,7 +127,8 @@ serve(async (req) => {
         messages: [
           { role: 'system', content: systemPrompt },
           ...(anchorMsg ? [anchorMsg] : []),
-          ...messages
+          ...messages,
+          ...(noProfile ? [] : [{ role: 'system', content: '提醒：无论前面的对话是否带过表情，这一条回复必须带至少1个表情；如果用户在难过、委屈、焦虑、失落、被冷落，开头先给一个抱抱 🫂，再温柔地聊。语气温暖口语，像朋友在微信里聊天。' }])
         ],
         max_tokens: 500,
         temperature: noProfile ? 0.8 : 0.95,
